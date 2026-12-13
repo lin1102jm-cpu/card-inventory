@@ -246,6 +246,9 @@ window.__boot = function () {
   var imgAlt = function (id, w) { return "https://lh3.googleusercontent.com/d/" + encodeURIComponent(id) + "=w" + (w || 600); };
 
   var cards = (DATA.cards || []).map(function (c) { if (c.avail == null) c.avail = c.qty; return c; });
+  // 系列優先順序（賣家在卡櫃設定）：排在清單裡的系列照順序排前面
+  var ORDER = DATA.order || [];
+  var sRank = function (s) { var i = ORDER.indexOf(sKey(s)); return i < 0 ? 1e6 : i; };
   var PAY = DATA.pay || {};
   var ui = { cat: "", series: "", kind: "", q: "", sort: "no" };
   var CART_KEY = "cardshop.cart";
@@ -281,6 +284,7 @@ window.__boot = function () {
     cards.length = 0;
     d.cards.forEach(function (c) { if (c.avail == null) c.avail = c.qty; cards.push(c); });
     if (d.pay) PAY = d.pay;
+    if (d.order) ORDER = d.order;
     if (d.updated) $("updated").textContent = "庫存更新：" + d.updated;
     $("alert").hidden = !d.error; if (d.error) $("alert").textContent = d.error;
     Object.keys(cart).forEach(function (id) { var c = cards.find(function (x) { return x.id === id; }); if (!c || c.avail <= 0) delete cart[id]; else if (cart[id] > c.avail) cart[id] = c.avail; });
@@ -309,6 +313,7 @@ window.__boot = function () {
       });
       var keys = Object.keys(counts).sort(function (a, b) {
         if (f.order) return f.order.indexOf(a) - f.order.indexOf(b);
+        if (f.k === "series") { var r = sRank(a) - sRank(b); if (r) return r; }
         return a.localeCompare(b, "zh-Hant", { numeric: true });
       });
       if (ui[f.k] && !counts[ui[f.k]]) ui[f.k] = "";
@@ -350,7 +355,7 @@ window.__boot = function () {
         (!q || [c.name, c.person, c.series, c.no, c.kind, c.note].join(" ").toLowerCase().indexOf(q) >= 0);
     });
     var by = {
-      no: function (a, b) { return (b.year || 0) - (a.year || 0) || (numOf(a.no) == null ? 1e9 : numOf(a.no)) - (numOf(b.no) == null ? 1e9 : numOf(b.no)); },
+      no: function (a, b) { return sRank(a.series) - sRank(b.series) || (b.year || 0) - (a.year || 0) || (numOf(a.no) == null ? 1e9 : numOf(a.no)) - (numOf(b.no) == null ? 1e9 : numOf(b.no)); },
       new: function (a, b) { return (b.year || 0) - (a.year || 0) || (numOf(b.no) || 0) - (numOf(a.no) || 0); },
       priceAsc: function (a, b) { return (a.price || 0) - (b.price || 0); },
       priceDesc: function (a, b) { return (b.price || 0) - (a.price || 0); }
